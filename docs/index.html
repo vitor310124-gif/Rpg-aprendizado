@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RPG de Aprendizado</title>
+<style>
+  :root{--bg:#0d0b14;--card:#1a1626;--card2:#241d38;--gold:#e8b64c;--ember:#ff7a3c;
+        --text:#f2ead9;--muted:#a89cc0;--good:#4ade80;--bad:#f87171;--accent:#8b5cf6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       min-height:100dvh;padding:16px 14px 40px;max-width:560px;margin:0 auto}
+  h1{font-size:26px;text-align:center;margin:10px 0 4px}
+  .sub{text-align:center;color:var(--muted);margin-bottom:18px;font-size:14px}
+  .card{background:var(--card);border:1px solid #322a4d;border-radius:16px;padding:16px;margin-bottom:14px}
+  button{display:block;width:100%;padding:15px;margin:8px 0;border-radius:12px;border:1px solid #3d3460;
+         background:var(--card2);color:var(--text);font-size:16px;text-align:left;cursor:pointer}
+  button:active{transform:scale(.99)}
+  button.primary{background:linear-gradient(135deg,var(--ember),var(--gold));color:#1a1206;
+                 font-weight:700;text-align:center;border:none}
+  button.correct{background:#14532d;border-color:var(--good)}
+  button.wrong{background:#5b1a1a;border-color:var(--bad)}
+  input{width:100%;padding:14px;border-radius:12px;border:1px solid #3d3460;background:var(--card2);
+        color:var(--text);font-size:17px;margin:8px 0}
+  .class-desc{color:var(--muted);font-size:13px;display:block;margin-top:3px}
+  .affinity{color:var(--gold);font-size:12px;display:block;margin-top:2px}
+  .hud{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px}
+  .xpbar{height:12px;background:#2a2342;border-radius:6px;overflow:hidden;margin:10px 0 4px}
+  .xpfill{height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .4s}
+  .tag{display:inline-block;padding:3px 10px;border-radius:20px;background:#2a2342;color:var(--gold);
+       font-size:12px;margin-bottom:10px}
+  .qtext{font-size:19px;line-height:1.45;margin-bottom:14px}
+  .feedback{margin-top:12px;padding:13px;border-radius:12px;font-size:15px;line-height:1.5;display:none}
+  .feedback.good{background:#12291a;border:1px solid var(--good);display:block}
+  .feedback.bad{background:#2c1414;border:1px solid var(--bad);display:block}
+  .attr{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #2a2342;font-size:15px}
+  .hidden{display:none}
+  .boss{color:var(--bad);font-weight:700}
+  .center{text-align:center}
+  .small{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>⚔️ RPG de Aprendizado</h1>
+<p class="sub">Aprenda jogando · evolua como nos animes</p>
+
+<div id="screen-create" class="hidden">
+  <div class="card">
+    <p><strong>Nome do personagem</strong></p>
+    <input id="char-name" placeholder="Ex.: João" maxlength="24">
+    <p style="margin-top:10px"><strong>Escolha sua classe</strong></p>
+    <div id="class-list"></div>
+  </div>
+</div>
+
+<div id="screen-game" class="hidden">
+  <div class="card">
+    <div class="hud">
+      <span id="hud-name"></span><span id="hud-level"></span>
+      <span id="hud-hp"></span><span id="hud-gold"></span>
+    </div>
+    <div class="xpbar"><div class="xpfill" id="xp-fill"></div></div>
+    <div class="small" id="hud-xp"></div>
+  </div>
+
+  <div class="card" id="question-card">
+    <span class="tag" id="q-tag"></span>
+    <p class="qtext" id="q-text"></p>
+    <div id="q-options"></div>
+    <div class="feedback" id="q-feedback"></div>
+    <button class="primary hidden" id="btn-next">Próxima questão →</button>
+  </div>
+
+  <div class="card">
+    <button id="btn-random">🎲 Questão aleatória</button>
+    <button id="btn-subject">📚 Escolher matéria</button>
+    <div id="subject-list" class="hidden"></div>
+    <button id="btn-sheet">🧙 Ficha do personagem</button>
+    <div id="sheet" class="hidden"></div>
+    <button id="btn-reset" class="small center">Recomeçar aventura (apaga o save)</button>
+  </div>
+</div>
+
+<div id="screen-evolve" class="hidden">
+  <div class="card center">
+    <h2>🌟 EVOLUÇÃO!</h2>
+    <p class="sub" id="evolve-sub"></p>
+    <div id="evolve-options"></div>
+  </div>
+</div>
+
+<script>
+const DATA = {"subjects": {"Português": "Inteligência", "Matemática": "Lógica", "Direito e Concursos": "Sabedoria", "Inglês": "Carisma", "Finanças": "Prosperidade", "Tecnologia": "Agilidade", "Hoodoo e Cartomancia": "Espírito"}, "classes": {"Guerreiro da Disciplina": {"description": "Treino, rotina e constância. Vence pelo corpo e pela palavra dada.", "affinity": ["Matemática", "Português"], "attribute": "Vigor", "routes5": {"Berserker do Foco": "Fúria canalizada em estudo profundo e treino pesado.", "Paladino da Rotina": "Escudo da constância: protege a rotina todos os dias."}, "routes10": {"Berserker do Foco": "Mestre da Fúria Serena", "Paladino da Rotina": "Guardião da Aurora"}}, "Mago do Conhecimento": {"description": "Estudo e estratégia. Cada livro é um grimório, cada questão um feitiço.", "affinity": ["Português", "Direito e Concursos", "Tecnologia"], "attribute": "Inteligência", "routes5": {"Arquimago dos Editais": "Domina bancas, leis e interpretação como magia antiga.", "Necromante de Dados": "Ressuscita números mortos e os transforma em decisão."}, "routes10": {"Arquimago dos Editais": "Sábio da Capital", "Necromante de Dados": "Senhor das Planilhas"}}, "Ladino do Brique": {"description": "Olho de mercador e lábia afiada. Compra bem, vende melhor, lucra limpo.", "affinity": ["Finanças", "Matemática", "Inglês"], "attribute": "Agilidade", "routes5": {"Mestre Mercador": "Caminho do CNPJ: fornecedores, margem e escala.", "Sombra Negociadora": "Fecha qualquer negócio no silêncio e no timing certo."}, "routes10": {"Mestre Mercador": "Imperador dos Eletrônicos", "Sombra Negociadora": "Fantasma do Mercado"}}, "Clérigo da Raiz": {"description": "Hoodoo, cartomancia e proteção. Raiz forte não teme tempestade.", "affinity": ["Hoodoo e Cartomancia", "Português"], "attribute": "Espírito", "routes5": {"Guardião Ancestral": "Proteção, limpeza e casa pacífica como missão.", "Oráculo das Cartas": "Lê o destino nas cartas e aconselha com verdade."}, "routes10": {"Guardião Ancestral": "Raiz que Não Quebra", "Oráculo das Cartas": "Voz do Baralho"}}, "Arqueiro Poliglota": {"description": "Precisão e línguas. Mira no alvo distante: concurso, inglês, mundo.", "affinity": ["Inglês", "Direito e Concursos"], "attribute": "Precisão", "routes5": {"Caçador de Editais": "Uma flecha, uma vaga: foco total no concurso.", "Bardo Viajante": "Inglês fluente e histórias de todas as culturas."}, "routes10": {"Caçador de Editais": "Flecha que Nunca Erra", "Bardo Viajante": "Voz de Mil Estradas"}}}, "questions": [{"subject": "Português", "difficulty": 1, "text": "Qual palavra está escrita corretamente?", "options": ["excessão", "exceção", "esseção", "exsesão"], "answer": 1, "explanation": "A grafia correta é 'exceção', com c e ç."}, {"subject": "Português", "difficulty": 1, "text": "Em 'O aluno estudou muito', o sujeito é:", "options": ["estudou", "muito", "o aluno", "não há sujeito"], "answer": 2, "explanation": "Quem estudou? O aluno — esse é o sujeito."}, {"subject": "Português", "difficulty": 2, "text": "Qual frase usa a crase corretamente?", "options": ["Vou à escola amanhã.", "Vou à pé.", "Cheguei à tempo.", "Falei à ele."], "answer": 0, "explanation": "Crase é a fusão de 'a' + 'a': vou a + a escola = vou à escola."}, {"subject": "Português", "difficulty": 2, "text": "'Ele agiu mal' — a palavra 'mal' é:", "options": ["adjetivo", "advérbio", "substantivo", "verbo"], "answer": 1, "explanation": "'Mal' modifica o verbo 'agiu', logo é advérbio (oposto de 'bem')."}, {"subject": "Português", "difficulty": 3, "text": "Em 'Fazem dois anos que estudo', o erro está em:", "options": ["'anos' deveria ser singular", "'Fazem' deveria ser 'Faz'", "'estudo' deveria ser 'estudava'", "não há erro"], "answer": 1, "explanation": "Verbo 'fazer' indicando tempo é impessoal: 'Faz dois anos'."}, {"subject": "Português", "difficulty": 3, "text": "Qual é o plural correto de 'cidadão'?", "options": ["cidadões", "cidadãos", "cidadães", "cidadans"], "answer": 1, "explanation": "Palavras terminadas em -ão podem fazer -ãos: cidadão → cidadãos."}, {"subject": "Matemática", "difficulty": 1, "text": "Quanto é 15% de 200?", "options": ["20", "25", "30", "35"], "answer": 2, "explanation": "15% de 200 = 0,15 × 200 = 30."}, {"subject": "Matemática", "difficulty": 1, "text": "Se um item custa R$ 80 e tem 25% de desconto, o preço final é:", "options": ["R$ 55", "R$ 60", "R$ 65", "R$ 70"], "answer": 1, "explanation": "25% de 80 = 20; 80 − 20 = 60."}, {"subject": "Matemática", "difficulty": 2, "text": "Um produto comprado por R$ 100 é vendido por R$ 120. O lucro sobre o custo é:", "options": ["16,7%", "20%", "25%", "120%"], "answer": 1, "explanation": "Lucro de R$ 20 sobre custo de R$ 100 = 20%."}, {"subject": "Matemática", "difficulty": 2, "text": "Qual é o próximo número da sequência 2, 6, 12, 20, 30, ...?", "options": ["36", "40", "42", "44"], "answer": 2, "explanation": "As diferenças crescem de 2 em 2: +4, +6, +8, +10, +12 → 42."}, {"subject": "Matemática", "difficulty": 3, "text": "Para lucrar 20% líquidos sobre um custo total de R$ 250, a venda mínima é:", "options": ["R$ 270", "R$ 290", "R$ 300", "R$ 320"], "answer": 2, "explanation": "250 × 1,20 = 300."}, {"subject": "Matemática", "difficulty": 3, "text": "Se 3 torneiras enchem um tanque em 4 horas, 6 torneiras iguais enchem em:", "options": ["1 hora", "2 horas", "3 horas", "8 horas"], "answer": 1, "explanation": "Dobrou as torneiras, metade do tempo: 2 horas (proporção inversa)."}, {"subject": "Direito e Concursos", "difficulty": 1, "text": "Qual é a lei maior do Brasil?", "options": ["Código Civil", "Constituição Federal", "CLT", "Código Penal"], "answer": 1, "explanation": "A Constituição Federal de 1988 é a norma suprema do país."}, {"subject": "Direito e Concursos", "difficulty": 1, "text": "Os três Poderes da República são:", "options": ["União, Estados e Municípios", "Executivo, Legislativo e Judiciário", "Presidente, Congresso e STF", "Federal, Estadual e Municipal"], "answer": 1, "explanation": "Executivo, Legislativo e Judiciário, harmônicos e independentes."}, {"subject": "Direito e Concursos", "difficulty": 2, "text": "O princípio da legalidade na Administração Pública significa que o agente público:", "options": ["pode fazer tudo que a lei não proíbe", "só pode fazer o que a lei autoriza", "pode agir por vontade própria", "não precisa seguir leis"], "answer": 1, "explanation": "Na Administração, só é permitido o que a lei autoriza."}, {"subject": "Direito e Concursos", "difficulty": 2, "text": "Qual órgão julga, em última instância, questões constitucionais?", "options": ["STJ", "TST", "STF", "TCU"], "answer": 2, "explanation": "O Supremo Tribunal Federal é o guardião da Constituição."}, {"subject": "Direito e Concursos", "difficulty": 3, "text": "A estabilidade do servidor público efetivo é adquirida após:", "options": ["1 ano", "2 anos", "3 anos de efetivo exercício", "5 anos"], "answer": 2, "explanation": "Art. 41 da CF: 3 anos de efetivo exercício, após estágio probatório."}, {"subject": "Direito e Concursos", "difficulty": 3, "text": "Habeas corpus protege qual direito?", "options": ["propriedade", "liberdade de locomoção", "voto", "herança"], "answer": 1, "explanation": "Habeas corpus protege o direito de ir e vir."}, {"subject": "Inglês", "difficulty": 1, "text": "How do you say 'obrigado' in English?", "options": ["Please", "Thank you", "Sorry", "Hello"], "answer": 1, "explanation": "'Thank you' é obrigado; 'please' é por favor."}, {"subject": "Inglês", "difficulty": 1, "text": "Choose the correct sentence:", "options": ["I am a student.", "I is a student.", "I are a student.", "I be a student."], "answer": 0, "explanation": "Com 'I' usa-se 'am': I am."}, {"subject": "Inglês", "difficulty": 2, "text": "'I have been studying English for two months' means:", "options": ["Estudei inglês por dois meses e parei", "Estou estudando inglês há dois meses", "Vou estudar inglês em dois meses", "Estudo inglês duas vezes por mês"], "answer": 1, "explanation": "Present perfect continuous: ação que começou e continua."}, {"subject": "Inglês", "difficulty": 2, "text": "What is the past of 'buy'?", "options": ["buyed", "bought", "buied", "buys"], "answer": 1, "explanation": "'Buy' é irregular: buy → bought."}, {"subject": "Inglês", "difficulty": 3, "text": "Choose the correct option: 'If I ___ money, I would travel.'", "options": ["have", "had", "has", "having"], "answer": 1, "explanation": "Second conditional: If + past simple, would + verb."}, {"subject": "Inglês", "difficulty": 3, "text": "'Break a leg!' is an idiom that means:", "options": ["Quebre a perna!", "Boa sorte!", "Corra rápido!", "Tenha cuidado!"], "answer": 1, "explanation": "É uma expressão de boa sorte, comum antes de apresentações."}, {"subject": "Finanças", "difficulty": 1, "text": "Reserva de emergência serve principalmente para:", "options": ["comprar ações", "cobrir imprevistos sem fazer dívida", "pagar férias", "emprestar dinheiro"], "answer": 1, "explanation": "Ela evita que um imprevisto vire dívida cara."}, {"subject": "Finanças", "difficulty": 1, "text": "Juros compostos são:", "options": ["juros só sobre o valor inicial", "juros sobre juros ao longo do tempo", "um tipo de taxa bancária", "juros sem rendimento"], "answer": 1, "explanation": "É o rendimento gerando rendimento — a bola de neve do dinheiro."}, {"subject": "Finanças", "difficulty": 2, "text": "Um FII (fundo imobiliário) distribui aos cotistas:", "options": ["salário mensal", "dividendos/proventos dos imóveis e títulos", "ações de empresas", "nada, só valoriza"], "answer": 1, "explanation": "FIIs pagam proventos, geralmente mensais, isentos de IR para pessoa física."}, {"subject": "Finanças", "difficulty": 2, "text": "Diversificar investimentos significa:", "options": ["colocar tudo no ativo mais rentável", "espalhar o dinheiro em ativos diferentes", "trocar de investimento todo mês", "investir só em dólar"], "answer": 1, "explanation": "Diversificação reduz o risco de um único ativo quebrar teu plano."}, {"subject": "Finanças", "difficulty": 3, "text": "Se a inflação é 6% ao ano e teu investimento rende 5%, teu ganho real é:", "options": ["11%", "1%", "aproximadamente −1%", "5%"], "answer": 2, "explanation": "Ganho real ≈ rendimento − inflação = −1%: perdeu poder de compra."}, {"subject": "Finanças", "difficulty": 3, "text": "O Tesouro IPCA+ protege contra:", "options": ["queda da bolsa", "inflação, pagando IPCA + taxa fixa", "alta do dólar", "juros do cartão"], "answer": 1, "explanation": "Ele garante rendimento acima da inflação se levado ao vencimento."}, {"subject": "Tecnologia", "difficulty": 1, "text": "Em Python, qual comando mostra algo na tela?", "options": ["echo()", "print()", "show()", "display()"], "answer": 1, "explanation": "print() exibe texto e valores no terminal."}, {"subject": "Tecnologia", "difficulty": 1, "text": "No Excel, uma fórmula sempre começa com:", "options": ["#", "@", "=", "+"], "answer": 2, "explanation": "Toda fórmula do Excel começa com o sinal de igual."}, {"subject": "Tecnologia", "difficulty": 2, "text": "Em Python, o resultado de 7 // 2 é:", "options": ["3.5", "3", "4", "1"], "answer": 1, "explanation": "// é divisão inteira: 7 // 2 = 3."}, {"subject": "Tecnologia", "difficulty": 2, "text": "Qual estrutura guarda vários itens em ordem em Python?", "options": ["lista", "função", "classe", "módulo"], "answer": 0, "explanation": "A lista [1, 2, 3] guarda itens ordenados e mutáveis."}, {"subject": "Tecnologia", "difficulty": 3, "text": "Em Python, 'def' serve para:", "options": ["deletar variável", "definir uma função", "criar um loop", "importar biblioteca"], "answer": 1, "explanation": "def nome(): define uma função reutilizável."}, {"subject": "Tecnologia", "difficulty": 3, "text": "No Excel, =SOMA(A1:A10) faz o quê?", "options": ["multiplica A1 por A10", "soma os valores de A1 até A10", "conta as células vazias", "ordena os valores"], "answer": 1, "explanation": "SOMA com intervalo soma todas as células de A1 a A10."}, {"subject": "Hoodoo e Cartomancia", "difficulty": 1, "text": "No Hoodoo, 'rootwork' significa literalmente:", "options": ["trabalho com raízes", "trabalho com velas", "leitura de cartas", "banho de ervas"], "answer": 0, "explanation": "Root = raiz; rootwork é o trabalho com raízes, ervas e cúrios."}, {"subject": "Hoodoo e Cartomancia", "difficulty": 1, "text": "No Baralho Cigano, a carta da Chave geralmente indica:", "options": ["bloqueio total", "solução e abertura de caminhos", "viagem longa", "perda financeira"], "answer": 1, "explanation": "A Chave abre: solução, resposta e caminho destrancado."}, {"subject": "Hoodoo e Cartomancia", "difficulty": 2, "text": "Um 'mojo bag' (bolsa mojo) é:", "options": ["uma bolsa de compras", "um amuleto pessoal com cúrios, carregado junto ao corpo", "um tipo de vela", "um incenso"], "answer": 1, "explanation": "É um saquinho com raízes, ervas e itens pessoais, 'alimentado' regularmente."}, {"subject": "Hoodoo e Cartomancia", "difficulty": 2, "text": "No Lenormand, a carta dos Peixes está ligada a:", "options": ["doença", "dinheiro e fluxo financeiro", "casamento", "notícia rápida"], "answer": 1, "explanation": "Peixes = dinheiro, abundância e fluxo."}, {"subject": "Hoodoo e Cartomancia", "difficulty": 3, "text": "Na tradição Hoodoo, antes de trabalhos de prosperidade costuma-se fazer:", "options": ["trabalho de amor", "limpeza/uncrossing para remover bloqueios", "trabalho de separação", "nada, vai direto"], "answer": 1, "explanation": "Primeiro limpa o caminho (uncrossing), depois atrai prosperidade."}, {"subject": "Hoodoo e Cartomancia", "difficulty": 3, "text": "O arcano 11 do Tarô, A Força, representa principalmente:", "options": ["força bruta e dominação", "força serena, autocontrole e coragem calma", "sorte repentina", "ilusão"], "answer": 1, "explanation": "A Força doma o leão com calma: poder sem violência."}]};
+const XP = {1:10, 2:20, 3:35};
+let char = JSON.parse(localStorage.getItem("rpg-aprendizado-save") || "null");
+let current = null, boss = false, answered = false;
+
+const $ = id => document.getElementById(id);
+const save = () => localStorage.setItem("rpg-aprendizado-save", JSON.stringify(char));
+
+function show(screen){
+  ["create","game","evolve"].forEach(s => $("screen-"+s).classList.toggle("hidden", s!==screen));
+}
+
+function newCharacter(name, className){
+  const attrs = {};
+  Object.values(DATA.subjects).forEach(a => attrs[a] = 5);
+  attrs["Vigor"] = 5; attrs["Precisão"] = 5;
+  const main = DATA.classes[className].attribute;
+  attrs[main] = (attrs[main]||5) + 5;
+  return {name, className, title: className, route: null, level: 1, xp: 0,
+          hp: 100, maxHp: 100, gold: 0, attributes: attrs,
+          answered: 0, correct: 0, streak: 0, bestStreak: 0, bosses: 0,
+          pendingEvolution: null};
+}
+
+function renderClasses(){
+  $("class-list").innerHTML = "";
+  Object.entries(DATA.classes).forEach(([name, info]) => {
+    const b = document.createElement("button");
+    b.innerHTML = `<strong>${name}</strong><span class="class-desc">${info.description}</span>` +
+      `<span class="affinity">Afinidade +50% XP: ${info.affinity.join(", ")}</span>`;
+    b.onclick = () => {
+      const hero = $("char-name").value.trim() || "Herói";
+      char = newCharacter(hero, name); save(); startGame();
+    };
+    $("class-list").appendChild(b);
+  });
+}
+
+function renderHud(){
+  $("hud-name").textContent = `🧙 ${char.name} — ${char.title}`;
+  $("hud-level").textContent = `Nível ${char.level}`;
+  $("hud-hp").textContent = `❤️ ${char.hp}/${char.maxHp}`;
+  $("hud-gold").textContent = `🪙 ${char.gold}`;
+  const need = 100 * char.level;
+  $("xp-fill").style.width = Math.min(100, char.xp/need*100) + "%";
+  $("hud-xp").textContent = `XP ${char.xp}/${need} · ${char.correct}/${char.answered} certas · ` +
+    `sequência ${char.streak} (recorde ${char.bestStreak}) · chefões ${char.bosses}`;
+}
+
+function gainXp(amount){
+  const events = [];
+  char.xp += amount;
+  while(char.xp >= 100 * char.level){
+    char.xp -= 100 * char.level;
+    char.level += 1; char.maxHp += 10; char.hp = char.maxHp;
+    events.push(`🎉 LEVEL UP! Nível ${char.level}. HP restaurado.`);
+    if(char.level === 5 || char.level === 10) char.pendingEvolution = char.level;
+  }
+  return events;
+}
+
+function drawQuestion(subject){
+  boss = char.answered > 0 && char.answered % 5 === 0;
+  let pool = DATA.questions.filter(q => !subject || q.subject === subject);
+  if(boss){ const hard = pool.filter(q => q.difficulty === 3); if(hard.length) pool = hard; }
+  current = pool[Math.floor(Math.random() * pool.length)];
+  answered = false;
+  const attr = DATA.subjects[current.subject];
+  $("q-tag").innerHTML = (boss ? '<span class="boss">👹 CHEFÃO</span> · ' : "📜 ") +
+    `${current.subject} · dificuldade ${current.difficulty} · treina ${attr}`;
+  $("q-text").textContent = current.text;
+  $("q-feedback").className = "feedback";
+  $("btn-next").classList.add("hidden");
+  const box = $("q-options"); box.innerHTML = "";
+  current.options.forEach((opt, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i+1}. ${opt}`;
+    b.onclick = () => answer(i, b);
+    box.appendChild(b);
+  });
+  $("question-card").scrollIntoView({behavior:"smooth"});
+}
+
+function answer(choice, btn){
+  if(answered) return;
+  answered = true;
+  char.answered += 1;
+  const attr = DATA.subjects[current.subject];
+  const buttons = $("q-options").children;
+  buttons[current.answer].classList.add("correct");
+  let html = "";
+  if(choice === current.answer){
+    char.correct += 1; char.streak += 1;
+    char.bestStreak = Math.max(char.bestStreak, char.streak);
+    let xp = XP[current.difficulty];
+    const affinity = DATA.classes[char.className].affinity.includes(current.subject);
+    if(affinity) xp = Math.round(xp * 1.5);
+    if(boss){ xp += 25; char.bosses += 1; }
+    char.attributes[attr] = (char.attributes[attr]||5) + current.difficulty;
+    const gold = Math.floor(xp/2); char.gold += gold;
+    const events = gainXp(xp);
+    html = `✅ <strong>Correto!</strong> +${xp} XP${affinity ? " (bônus de afinidade!)" : ""}, ` +
+      `+${current.difficulty} de ${attr}, +${gold} de ouro.` +
+      (boss ? "<br>👹 Chefão derrotado!" : "") +
+      `<br>💡 ${current.explanation}` +
+      (events.length ? "<br>" + events.join("<br>") : "");
+    $("q-feedback").className = "feedback good";
+  } else {
+    btn.classList.add("wrong");
+    char.streak = 0;
+    const damage = 5 * current.difficulty;
+    char.hp = Math.max(1, char.hp - damage);
+    html = `❌ <strong>Errou.</strong> −${damage} HP. A resposta certa era: ` +
+      `<strong>${current.options[current.answer]}</strong><br>💡 ${current.explanation}`;
+    $("q-feedback").className = "feedback bad";
+  }
+  $("q-feedback").innerHTML = html;
+  save(); renderHud();
+  if(char.pendingEvolution) $("btn-next").textContent = "🌟 Evoluir!";
+  else $("btn-next").textContent = "Próxima questão →";
+  $("btn-next").classList.remove("hidden");
+}
+
+function renderEvolution(){
+  const level = char.pendingEvolution;
+  const info = DATA.classes[char.className];
+  $("evolve-sub").textContent = level === 5
+    ? "Nível 5: escolha sua rota de evolução. Ela define seu caminho até a forma final."
+    : "Nível 10: sua forma final chegou!";
+  const box = $("evolve-options"); box.innerHTML = "";
+  const options = level === 5 ? info.routes5 : {[char.route]: info.routes10[char.route]};
+  Object.entries(options).forEach(([route, desc]) => {
+    const b = document.createElement("button");
+    b.innerHTML = level === 5
+      ? `<strong>${route}</strong><span class="class-desc">${desc}</span>`
+      : `<strong>${desc}</strong><span class="class-desc">Forma final da rota ${route}</span>`;
+    b.onclick = () => {
+      const main = info.attribute;
+      if(level === 5){ char.route = route; char.title = route; char.attributes[main] += 10; }
+      else { char.title = desc; char.attributes[main] += 20; }
+      char.pendingEvolution = null; save(); startGame();
+      alert(`✨ Você evoluiu para ${char.title}!`);
+    };
+    box.appendChild(b);
+  });
+  show("evolve");
+}
+
+function renderSheet(){
+  const rows = Object.entries(char.attributes).sort((a,b) => b[1]-a[1])
+    .map(([a,v]) => `<div class="attr"><span>${a}</span><strong>${v}</strong></div>`).join("");
+  $("sheet").innerHTML = `<p style="margin:8px 0"><strong>${char.name} — ${char.title}</strong>` +
+    (char.route ? `<br><span class="small">Rota: ${char.route} · Classe: ${char.className}</span>` : "") +
+    `</p>${rows}`;
+  $("sheet").classList.toggle("hidden");
+}
+
+function startGame(){
+  show("game"); renderHud();
+  if(!current) drawQuestion(null);
+}
+
+$("btn-next").onclick = () => char.pendingEvolution ? renderEvolution() : drawQuestion(null);
+$("btn-random").onclick = () => drawQuestion(null);
+$("btn-subject").onclick = () => {
+  const box = $("subject-list");
+  if(!box.children.length){
+    Object.entries(DATA.subjects).forEach(([subject, attr]) => {
+      const b = document.createElement("button");
+      b.textContent = `${subject} (treina ${attr})`;
+      b.onclick = () => { box.classList.add("hidden"); drawQuestion(subject); };
+      box.appendChild(b);
+    });
+  }
+  box.classList.toggle("hidden");
+};
+$("btn-sheet").onclick = renderSheet;
+$("btn-reset").onclick = () => {
+  if(confirm("Apagar o save e recomeçar do zero?")){
+    localStorage.removeItem("rpg-aprendizado-save");
+    char = null; current = null; renderClasses(); show("create");
+  }
+};
+
+if(char){ startGame(); } else { renderClasses(); show("create"); }
+</script>
+</body>
+</html>

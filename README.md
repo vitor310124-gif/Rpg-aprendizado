@@ -6,6 +6,15 @@ evolui por **rotas diferentes**, como nos animes e mangás.
 
 ## Como jogar
 
+### No celular (versão web)
+
+Abra `docs/index.html` no navegador do celular — ou ative o GitHub Pages
+(Settings → Pages → Branch `main`, pasta `/docs`) e jogue pelo link
+`https://vitor310124-gif.github.io/Rpg-aprendizado/`. O progresso fica salvo
+no navegador.
+
+### No computador (versão Python)
+
 Requer Python 3.11+ (sem nenhuma biblioteca externa).
 
 ```bash
