@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rpg-aprendizado"
+version = "1.0.0"
+description = "RPG de mesa em Python para aprender jogando: questões viram XP, classes evoluem por rotas como nos animes."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[project.scripts]
+rpg-aprendizado = "rpg_aprendizado.cli:main"
+
+[tool.setuptools]
+packages = ["rpg_aprendizado"]
